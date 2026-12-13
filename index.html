@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en" data-view="card">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Urine colour card</title>
+<meta name="claude:search" content="A phone web app for estimating urine osmolality at the bedside. The reader matches a urine sample against photographed swatches in three bands, enters blood results and urine sodium, and sees a grid of plasma versus urine osmolality with suggested patterns and tests. Readings can be saved on the device and exported as a CSV file. Plain black, white and grey interface.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f2f2f2;--card:#fff;--ink:#1a1a1a;--mute:#555;--line:#d4d4d4;--field:#8a8a8a;--brand:#2a2466;--brand2:#3b32a8;--tint:#f3f1fb;--alert:#a61b1b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+html[data-view=card],body[data-view=card]{background:#fff}
+main{max-width:480px;margin:0 auto;padding:12px 16px 40px}
+h1{margin:4px 0 12px;font-size:28px;line-height:1.15;font-weight:700;letter-spacing:-.4px}
+h2{margin:0;font-size:15px;line-height:1.3;font-weight:700}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #1a1a1a;outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:8px}
+.back{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0;border:0;background:none;font-size:15px;font-weight:500}
+.tag{font-size:13px;font-weight:600;padding:3px 10px;border:1px solid var(--ink);border-radius:999px;white-space:nowrap}
+.panel{background:var(--card);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px;margin-bottom:14px}
+.outline{border:1px solid var(--line)}
+.mute{color:var(--mute);font-size:14px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:12px;border:0;background:var(--ink);color:#fff;font-size:16px;font-weight:600}
+.btn:disabled{background:#d4d4d4;color:#5c5c5c;cursor:default}
+.ghost{background:#fff;color:var(--ink);border:1px solid var(--ink)}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.pills{display:grid;gap:8px}
+.pill{min-height:44px;border-radius:10px;border:1px solid var(--ink);background:#fff;font-size:16px;font-weight:600}
+.pill[aria-pressed=true]{background:var(--ink);color:#fff}
+label{font-size:14px;font-weight:600}
+.field{display:flex;flex-direction:column;gap:6px}
+input[type=number],input[type=text]{width:100%;height:48px;padding:0 12px;border:1px solid var(--field);border-radius:10px;background:#fff;font-size:16px}
+.err{font-size:13px;font-weight:600;color:#1a1a1a;background:#ffe3e3;border-radius:6px;padding:2px 6px}
+#pick-panel.stick{position:sticky;bottom:0;z-index:2;margin-bottom:0;box-shadow:0 -6px 18px rgba(0,0,0,.14)}
+html:not([data-view=card]),body:not([data-view=card]){background:var(--tint)}
+.hero{background:var(--brand);color:#fff;margin:-12px -16px 16px;padding:12px 16px 20px;border-radius:0 0 22px 22px}
+.hero h1{color:#fff;margin-bottom:4px}.hero .back{color:#fff}.hero .tag{border-color:#c9c4ff;color:#fff}.hero p{color:#d9d5ff;font-size:15px}
+body:not([data-view=card]) .btn{background:var(--brand2)}
+body:not([data-view=card]) .btn:disabled{background:#d7d4ea;color:#55507a}
+body:not([data-view=card]) .ghost{background:#fff;color:var(--brand2);border:1px solid var(--brand2)}
+body:not([data-view=card]) .pill{border-color:var(--brand2);color:var(--brand2)}
+body:not([data-view=card]) .pill[aria-pressed=true]{background:var(--brand2);color:#fff}
+body:not([data-view=card]) :focus-visible{outline-color:var(--brand2)}
+.fluids{padding:10px 12px;border-radius:10px;background:#fdecea;border:1px solid var(--alert);color:#3a0d0d}
+.fluids b{display:block;font-size:13px;color:var(--alert)}
+#low-panel.off .field{opacity:.45}
+.pill:disabled,input:disabled{cursor:not-allowed}
+#low-note{font-weight:600;color:var(--brand)}
+.safety{border:1px solid var(--brand2)}
+.safety ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;color:var(--brand2);min-height:32px}
+.drugs{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:15px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-view="card">
+<main>
+
+<!-- ============ 1. Match the sample ============ -->
+<style>
+.remind{padding:10px 12px;border-radius:10px;background:#f2f2f2;font-size:14px;font-weight:500;margin-bottom:14px}
+.band{display:flex;flex-direction:column;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sw{display:flex;flex-direction:column;gap:4px;padding:0;border:0;border-radius:10px;background:none;outline:3px solid transparent;outline-offset:2px}
+.sw[aria-pressed=true]{outline-color:var(--ink)}
+.sw img{display:block;width:100%;height:96px;object-fit:cover;border-radius:8px}
+.sw span{font-size:13px;font-weight:600;text-align:center}
+</style>
+<section id="v-card">
+  <div class="top">
+    <span class="tag">v0.1 · For research use only</span>
+    <button class="back" id="go-log" type="button">Saved readings (<span id="log-count">0</span>)</button>
+  </div>
+  <h1>Match the sample</h1>
+  <p class="remind">Full brightness · hold the sample against white paper</p>
+  <div class="panel outline" id="bands"></div>
+  <div class="panel outline" id="pick-panel">
+    <div id="pick-none">
+      <p class="mute" style="margin-bottom:12px">Hold the container beside the swatches and tap the closest match. If it falls between bands or none is close, say so.</p>
+      <button class="btn ghost" id="no-match" type="button">No close match</button>
+    </div>
+    <div id="pick-some" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px">
+        <strong id="pick-band" style="font-size:19px"></strong>
+        <span class="mute" id="pick-num"></span>
+      </div>
+      <div class="field" style="margin-bottom:14px">
+        <span style="font-size:14px;font-weight:600">How confident are you?</span>
+        <div class="pills" id="conf" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+      </div>
+      <div class="row">
+        <button class="btn ghost" id="clear-pick" type="button" style="flex:0 0 auto;width:auto;padding:0 18px">Clear</button>
+        <button class="btn" id="to-results" type="button" disabled>Next</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. Blood and urine results ============ -->
+<style>
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.unit{display:flex;align-items:center;gap:10px}
+.unit span{color:var(--mute);font-size:15px;white-space:nowrap}
+</style>
+<section id="v-results" hidden>
+  <header class="hero">
+    <div class="top"><button class="back" data-go="card" type="button">‹ Card</button></div>
+    <h1>Blood and urine results</h1>
+  </header>
+  <div class="panel">
+    <h2>Bloods (mmol/L)</h2>
+    <div class="three">
+      <div class="field"><label for="na">Na</label><input id="na" type="number" inputmode="decimal" step="any"><small class="err" id="na-err" hidden>Check: 100–200</small></div>
+      <div class="field"><label for="urea">Urea</label><input id="urea" type="number" inputmode="decimal" step="any"><small class="err" id="urea-err" hidden>Check: 0–80</small></div>
+      <div class="field"><label for="glu">Glucose</label><input id="glu" type="number" inputmode="decimal" step="any"><small class="err" id="glu-err" hidden>Check: 0–80</small></div>
+    </div>
+    <p class="mute">Calculated serum osmolality: <strong id="osm-live" style="color:var(--ink)">enter all three</strong></p>
+    <p class="mute">Effective osmolality (2 × Na + glucose): <strong id="eff-live" style="color:var(--ink)">enter Na and glucose</strong></p>
+    <p class="mute" id="range-msg" hidden>One or more values look wrong. Check the units are mmol/L.</p>
+  </div>
+  <div class="panel">
+    <div>
+      <h2>Severe symptoms now?</h2>
+      <p class="mute">Seizures, coma, altered GCS or encephalopathy.</p>
+    </div>
+    <div class="pills" id="sev" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+  </div>
+  <div class="panel" id="low-panel">
+    <div>
+      <h2>If sodium is below 135 and effective osmolality is under 275</h2>
+      <p class="mute">These tell causes apart when urine isn't maximally dilute.</p>
+      <p id="low-note" style="margin-top:6px" role="status"></p>
+    </div>
+    <div class="field">
+      <label for="una">Urine sodium</label>
+      <div class="unit"><input id="una" type="number" inputmode="decimal" step="any"><span>mmol/L</span></div>
+      <small class="err" id="una-err" hidden>Check this value: expected 0–300 mmol/L</small>
+    </div>
+    <div class="field">
+      <span style="font-size:14px;font-weight:600">Volume status on examination</span>
+      <div class="pills" id="vol" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+    </div>
+    <div class="field">
+      <span style="font-size:14px;font-weight:600">On diuretics?</span>
+      <div class="pills" id="diu" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+    </div>
+    <div class="field">
+      <span style="font-size:14px;font-weight:600">Kidney failure (AKI or advanced CKD)?</span>
+      <div class="pills" id="ckd" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+    </div>
+  </div>
+  <button class="btn" id="to-patterns" type="button" disabled>See patterns</button>
+</section>
+
+<!-- ============ 3. Patterns to consider ============ -->
+<style>
+.gh{display:grid;grid-template-columns:54px repeat(3,minmax(0,1fr));gap:6px;align-items:stretch}
+.gh b{font-size:13px;text-align:center}
+.rl{display:flex;flex-direction:column;justify-content:center}
+.rl b{font-size:13px}.rl small{font-size:12px;color:var(--mute)}
+.cell{min-height:74px;padding:6px;border-radius:8px;background:#f2f2f2;font-size:13px;line-height:1.2;font-weight:500;display:flex;align-items:center;justify-content:center;text-align:center}
+.cell.on{background:var(--brand);color:#fff;font-weight:700}
+.pat{border:2px solid var(--brand)}
+.urgent{padding:10px 12px;border-radius:10px;background:var(--alert);color:#fff}
+.urgent b{display:block;font-size:13px}
+.tests{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.tests li{display:flex;gap:10px;align-items:baseline}
+.tests li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--brand2);transform:translateY(-2px)}
+</style>
+<section id="v-patterns" hidden>
+  <header class="hero">
+    <div class="top">
+      <button class="back" data-go="results" type="button">‹ Results</button>
+      <span class="tag">v0.1 · For research use only</span>
+    </div>
+    <h1>Patterns to consider</h1>
+    <p>A guide to next steps from this patient's results, not a diagnosis.</p>
+  </header>
+  <p style="margin-bottom:14px">Sodium: <strong id="p-na"></strong><br>Calculated osmolality (2 × Na + urea + glucose): <strong id="p-osm"></strong><br>Effective osmolality (2 × Na + glucose): <strong id="p-eff"></strong></p>
+  <div class="urgent" id="p-emerg" hidden style="margin-bottom:14px"><b id="p-emerg-h"></b><span id="p-emerg-t"></span></div>
+  <div class="urgent" id="p-warn" hidden style="margin-bottom:14px"><b id="p-warn-h"></b><span id="p-warn-t"></span></div>
+  <div class="panel">
+    <div>
+      <h2>Where the results sit</h2>
+      <p class="mute" style="font-size:13px">Rows: effective osmolality, which leaves out urea because it does not move water. Columns: urine colour band (mOsm/kg).</p>
+    </div>
+    <div class="gh" id="grid"></div>
+  </div>
+  <div class="panel pat">
+    <span class="mute" style="font-size:13px;font-weight:600">Pattern</span>
+    <strong id="p-title" style="font-size:19px;line-height:1.3;margin-top:-8px"></strong>
+    <p id="p-detail" style="color:#333"></p>
+    <div class="urgent" id="p-urgent" hidden><b>Urgent</b><span id="p-urgent-text"></span></div>
+    <div class="fluids" id="p-fluids" hidden><b>Fluids</b><span id="p-fluids-text"></span></div>
+    <h2 style="font-size:14px">Tests to send</h2>
+    <ul class="tests" id="p-tests"></ul>
+  </div>
+  <div class="panel safety" id="p-safety" hidden>
+    <h2>Before you act</h2>
+    <ul>
+      <li>Rule out a sampling error, such as blood taken from a drip arm, and recheck sodium.</li>
+      <li>Stop or review medicines that can lower sodium, and review any IV fluids.</li>
+      <li>Limit the rise in sodium to 10 mmol/L or less in the first 24 hours, and 8 mmol/L or less in each 24 hours after.</li>
+    </ul>
+    <details>
+      <summary>Medicines that can cause hyponatraemia</summary>
+      <ul class="drugs">
+        <li><b>Diuretics:</b> thiazides, loop diuretics</li>
+        <li><b>Antidepressants:</b> SSRIs, tricyclics, MAOIs</li>
+        <li><b>Anticonvulsants:</b> carbamazepine, sodium valproate, lamotrigine</li>
+        <li><b>Antipsychotics:</b> phenothiazines, butyrophenones</li>
+        <li><b>Anticancer drugs:</b> vinca alkaloids, melphalan, cyclophosphamide, methotrexate, platinum compounds</li>
+        <li><b>Antidiabetic drugs:</b> chlorpropamide, tolbutamide</li>
+        <li><b>Vasopressin analogues:</b> desmopressin, oxytocin, terlipressin, vasopressin</li>
+        <li><b>Others:</b> opiates, MDMA, interferon, NSAIDs, clofibrate, amiodarone, proton pump inhibitors</li>
+        <li><b>Linked to acute hyponatraemia (under 48 hours):</b> a recently started thiazide, MDMA, bowel preparation for colonoscopy, IV cyclophosphamide, oxytocin, or recently started desmopressin, terlipressin or vasopressin</li>
+      </ul>
+      <p class="mute" style="margin-top:8px">Not a complete list. Ask your medicines information service for more.</p>
+    </details>
+  </div>
+  <p class="mute" style="margin-bottom:14px">The colour card and calculated osmolality are estimates. Confirm with measured serum and urine osmolality, and interpret with the clinical picture. Based on: Spasovski G, et al. Clinical practice guideline on diagnosis and treatment of hyponatraemia. Eur J Endocrinol 2014;170(3):G1–G47 (joint guideline of the European Society of Endocrinology, European Society of Intensive Care Medicine and European Renal Association – European Renal Best Practice).</p>
+  <div class="panel">
+    <div class="field">
+      <label for="sid">Study sample ID (optional, no patient details)</label>
+      <input id="sid" type="text" autocomplete="off">
+    </div>
+    <p class="err" id="store-warn-p" hidden style="font-size:14px;padding:8px 10px">This browser can't keep readings. They will be lost when you close the page, so export them from Saved readings before closing.</p>
+    <button class="btn" id="save" type="button">Save and read next sample</button>
+    <button class="btn ghost" id="discard" type="button">Read next sample without saving</button>
+  </div>
+  <p class="mute" style="text-align:center;font-size:13px">Not for clinical decisions. Laboratory results remain the reference.</p>
+</section>
+
+<!-- ============ 4. Saved readings ============ -->
+<style>
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+</style>
+<section id="v-log" hidden>
+  <header class="hero">
+    <div class="top"><button class="back" data-go="card" type="button">‹ Card</button></div>
+    <h1>Saved readings</h1>
+  </header>
+  <p class="mute" style="margin-bottom:14px">Readings are kept in this browser on this device only, until you clear them. Export them regularly.</p>
+  <p class="err" id="store-warn-l" hidden style="font-size:14px;padding:8px 10px;margin-bottom:14px">This browser can't keep readings. They will be lost when you close the page, so export them now.</p>
+  <div class="panel">
+    <p id="log-empty" class="mute">No readings saved yet.</p>
+    <div class="scroll"><table class="stack" id="log-table" hidden>
+      <thead><tr><th>Saved</th><th>ID</th><th>Swatch</th><th>Confidence</th><th>Effective osm</th><th>Urine Na</th><th>Pattern</th></tr></thead>
+      <tbody id="log-body"></tbody>
+    </table></div>
+  </div>
+  <div class="panel">
+    <button class="btn" id="dl" type="button" hidden>Download as CSV</button>
+    <button class="btn ghost" id="copy" type="button">Copy as CSV</button>
+    <p class="mute" id="log-msg" role="status"></p>
+    <button class="btn ghost" id="clear-log" type="button">Clear all readings</button>
+    <div id="clear-confirm" hidden>
+      <p style="margin-bottom:10px">Delete every saved reading on this device? This can't be undone.</p>
+      <div class="row">
+        <button class="btn ghost" id="clear-no" type="button">Keep them</button>
+        <button class="btn" id="clear-yes" type="button">Delete all</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+<style>
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>
+{
+const VERSION = 'v0.1';
+const SW = [
+  {n:1,id:'C5',b:0},{n:2,id:'E5',b:0},{n:3,id:'E3',b:0},{n:4,id:'C4',b:0},{n:5,id:'C3',b:0},{n:6,id:'D5',b:0},{n:7,id:'D4',b:0},
+  {n:8,id:'H4',b:1},{n:9,id:'A5',b:1},{n:10,id:'A4',b:1},
+  {n:11,id:'A2',b:2},{n:12,id:'A1',b:2}
+];
+const BAND = ['Under 100 mOsm/kg','300–599 mOsm/kg','600 mOsm/kg and above'];
+const COLHEAD = ['Under 100','300–599','600+'];
+const KEY = 'ucc-readings-v1';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const blank = () => ({view:'card', pick:null, noMatch:false, conf:null, na:'', urea:'', glu:'', una:'', vol:null, diu:null, ckd:null, sev:null, sid:''});
+let st = blank();
+let memLog = [];
+let storageOK = true;
+try { localStorage.setItem('ucc-test', '1'); localStorage.removeItem('ucc-test'); } catch(e) { storageOK = false; }
+
+function loadLog(){ try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e){ return memLog; } }
+function saveLog(arr){ memLog = arr; try { localStorage.setItem(KEY, JSON.stringify(arr)); } catch(e){ storageOK = false; } }
+
+/* ---------- swatches ---------- */
+$('bands').innerHTML = BAND.map((name, b) =>
+  '<div class="band"><h2>' + name + '</h2><div class="grid">' +
+  SW.filter((s) => s.b === b).map((s) =>
+    '<button class="sw" type="button" data-n="' + s.n + '" aria-pressed="false" aria-label="Swatch ' + s.n + ', ' + name + '">' +
+    '<img src="img/s' + String(s.n).padStart(2,'0') + '.png" alt=""><span>' + s.n + '</span></button>').join('') +
+  '</div></div>').join('');
+
+function pills(el, opts, key){
+  el.innerHTML = opts.map((o) => '<button class="pill" type="button" data-v="' + o + '" aria-pressed="false">' + o + '</button>').join('');
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('.pill'); if (!b) return;
+    st[key] = b.dataset.v; render();
+  });
+}
+pills($('conf'), ['Low','Medium','High'], 'conf');
+pills($('vol'), ['Low','Normal','High'], 'vol');
+pills($('diu'), ['Yes','No'], 'diu');
+pills($('sev'), ['Yes','No'], 'sev');
+pills($('ckd'), ['Yes','No'], 'ckd');
+
+/* ---------- logic ---------- */
+const num = (v) => (v === '' || v === null || isNaN(parseFloat(v)) ? null : parseFloat(v));
+function calcOsm(){
+  const na = num(st.na), u = num(st.urea), g = num(st.glu);
+  return na === null || u === null || g === null ? null : Math.round(2 * na + u + g);
+}
+function effOsm(){
+  const na = num(st.na), g = num(st.glu);
+  return na === null || g === null ? null : Math.round(2 * na + g);
+}
+const RANGE = {na:[100,200], urea:[0,80], glu:[0,80], una:[0,300]};
+const bad = (k) => { const v = num(st[k]); return v !== null && (v < RANGE[k][0] || v > RANGE[k][1]); };
+function lowNeeded(){
+  const E = effOsm();
+  return E !== null && !bad('na') && !bad('glu') && E < 275 && num(st.na) < 135;
+}
+function bandCol(){ return st.pick ? SW[st.pick - 1].b : -1; }
+
+function pattern(){
+  const S = calcOsm(); if (S === null) return null;
+  const E = effOsm();
+  const low = lowNeeded();
+  const sNa = num(st.na), N = low ? num(st.una) : null, V = low ? st.vol : null, D = low ? st.diu : null, K = low ? st.ckd : null;
+  const hyper = sNa > 146;
+  const col = bandCol();
+  const gluHigh = num(st.glu) > 11;
+  const row = (hyper || (E > 295 && gluHigh)) ? 0 : (E < 275 && sNa < 135) ? 2 : 1;
+  let t = '', d = '', u = '', f = '', tests = [], w = null, em = null, extra = [];
+  const hypo = sNa < 135;
+  if (st.sev === 'Yes') {
+    const emT = 'Severe symptoms with hyponatraemia. Get senior help now, manage in a level 2 or 3 bed, and follow the trust\'s severe hyponatraemia protocol. The aim is to improve symptoms, not to bring sodium back to normal.';
+    if (sNa < 125) em = {h: 'Medical emergency', t: emT};
+    else if (hypo) em = {h: 'Medical emergency', t: emT + ' Sodium is only mildly low, so hyponatraemia may not be the whole cause. Look for other causes before starting the severe hyponatraemia protocol.'};
+    else if (hyper) em = {h: 'Severe symptoms with high sodium', t: 'Get senior help now. High sodium can cause these symptoms; seek advice on how fast to lower it.'};
+    else em = {h: 'Severe symptoms', t: 'Sodium is not low, so look for another cause of these symptoms.'};
+  }
+  if (sNa < 125) w = {h: 'Severe hyponatraemia', t: 'Sodium is below 125 mmol/L. Check for symptoms such as vomiting, drowsiness, seizures or reduced consciousness, and follow your trust\'s emergency hyponatraemia guidance.'};
+  else if (hyper) w = {h: 'Hypernatraemia', t: 'Sodium is above 146 mmol/L. Check access to water, intake and losses, and recheck sodium soon.'};
+  if (col === -1) {
+    t = 'Urine osmolality needed';
+    d = 'The card could not place this urine. Urine between 100 and 299 mOsm/kg has no swatches, so send a lab urine osmolality.';
+    tests = ['Lab urine osmolality', 'Measured serum osmolality'];
+  } else if (row === 2 && col === 0) {
+    t = 'Water excess or low solute intake';
+    d = 'Urine is maximally dilute, so ADH is switched off. Consider high fluid intake, including primary polydipsia, or a low-solute diet.';
+    tests = ['Measured serum osmolality', 'Lab urine osmolality'];
+  } else if (row === 2) {
+    tests = ['Measured serum and urine osmolality', 'Thyroid function and 9am cortisol'];
+    if (V === null || D === null || K === null) {
+      t = 'ADH is active';
+      d = 'Urine is not maximally dilute. Add urine sodium, volume status, diuretics and kidney failure on the results screen to narrow this down.';
+    } else if (D === 'Yes' && N !== null && N <= 30) {
+      t = 'Low effective volume despite diuretics';
+      d = 'Diuretics usually raise urine sodium, so a value of 30 or below despite them still points to low effective volume, for example from the diuretics themselves, other fluid losses, heart failure or cirrhosis.';
+    } else if (D === 'Yes') {
+      t = 'Urine sodium unreliable on diuretics';
+      d = 'Diuretics raise urine sodium, so it cannot separate low volume from SIAD. Consider diuretic-related hyponatraemia.';
+    } else if (N === null) {
+      t = 'ADH is active';
+      d = 'Urine is not maximally dilute. Add the urine sodium on the results screen to narrow this down.';
+    } else if (N <= 30) {
+      if (V === 'Low') { t = 'Low circulating volume'; d = 'Low urine sodium with clinical hypovolaemia points to losses outside the kidney: diarrhoea, vomiting, burns, fistulae or pancreatitis.'; }
+      else if (V === 'High') { t = 'Low effective arterial volume'; d = 'Low urine sodium with oedema points to heart failure, cirrhosis or nephrotic syndrome.'; }
+      else { t = 'Possible low effective volume'; d = 'A urine sodium of 30 or below points to low effective volume even when the patient looks euvolaemic. Reassess volume status.'; }
+    } else {
+      if (V === 'Normal' && K === 'Yes') { t = 'SIAD cannot be called with kidney failure'; d = 'In kidney failure the urine sodium is often high whatever the volume status, and SIAD can only be diagnosed when kidney function is normal. Consider the kidney failure itself, fluids and medicines as causes, and seek renal advice if needed.'; }
+      else if (V === 'Normal' && E < 270) { t = 'Consistent with SIAD'; d = 'Also consider secondary adrenal insufficiency, Addison\'s disease, hypothyroidism, diuretics and drugs. Call it SIAD only once thyroid function and cortisol are normal, with no adrenal, pituitary or kidney failure and no recent diuretics.'; extra = ['If SIAD is likely, look for a cause: consider CT of the chest, abdomen, pelvis or head']; }
+      else if (V === 'Normal') { t = 'Possible SIAD, osmolality borderline'; d = 'The picture fits SIAD, but effective osmolality is ' + E + ' mOsm/kg and SIAD criteria need serum osmolality below 270. Confirm with a measured serum osmolality, and check thyroid function and cortisol.'; }
+      else if (V === 'Low') { t = 'Sodium loss through the kidney'; d = 'High urine sodium despite low volume points to renal losses: diuretics, osmotic diuresis, Addison\'s disease, salt-losing nephropathy or cerebral salt wasting. Vomiting with alkalosis can also raise urine sodium.'; extra = ['Short Synacthen test if adrenal insufficiency is possible']; }
+      else { t = 'Kidney failure, diuretics or pregnancy'; d = 'High urine sodium with oedema points to acute or chronic kidney failure, diuretics given for heart failure, or pregnancy.'; }
+    }
+  } else if (row === 1) {
+    t = 'Serum osmolality in the normal range';
+    d = 'If sodium is low, this may not be hypotonic hyponatraemia. A measured serum osmolality checks for pseudohyponatraemia, high glucose or extra solutes such as alcohol.';
+    tests = ['Measured serum osmolality', 'Lipids and total protein if sodium is low'];
+  } else if (!hyper) {
+    t = 'High osmolality from glucose, not water loss';
+    d = 'Effective osmolality is high but sodium is not, so the extra osmolality comes from glucose. High glucose draws water out of cells, which lowers sodium. Assess the hyperglycaemia before considering an AVP problem or dehydration.';
+    tests = ['Glucose and ketones', 'Measured serum osmolality', 'Lab urine osmolality'];
+    extra = ['Ketones'];
+  } else if (col === 0) {
+    t = 'Possible AVP deficiency or resistance';
+    d = 'The urine is very dilute even though serum osmolality is high, so the kidneys are not holding on to water. Consider AVP deficiency (formerly cranial diabetes insipidus), for example after pituitary surgery, head injury or pituitary disease, or AVP resistance (formerly nephrogenic), for example from lithium, high calcium or low potassium.';
+    u = 'If the patient takes desmopressin, make sure no dose is missed. If sodium is rising or they cannot drink freely, get urgent endocrine advice.';
+    f = 'Avoid 0.9% sodium chloride unless the patient is shocked or volume depleted. With very dilute urine, the kidneys lose water but keep the sodium, so saline can push sodium up quickly. A rapid rise in sodium, especially in someone whose sodium was recently low, risks osmotic demyelination (central pontine myelinolysis). Ask endocrinology about fluids and desmopressin.';
+    tests = ['Sodium, measured serum osmolality and lab urine osmolality', 'Calcium, potassium and glucose', 'Lithium level, if taking lithium', 'Strict fluid balance and urine output', 'Urgent endocrine review'];
+  } else if (col === 1) {
+    t = 'Partial AVP defect or osmotic diuresis';
+    d = 'Urine is less concentrated than expected for the serum osmolality. Check glucose and urea as causes of osmotic diuresis.';
+    tests = ['Measured serum and urine osmolality', 'Glucose and urea'];
+  } else {
+    t = 'Water loss with a normal kidney response';
+    d = 'Concentrated urine with high serum osmolality fits dehydration: low intake, or losses through skin or gut.';
+    tests = ['Measured serum osmolality', 'Fluid balance review'];
+  }
+  if (row === 2 && col > 0 && K === 'Yes' && t.indexOf('kidney failure') === -1) d += ' Kidney failure makes the urine sodium less reliable.';
+  if (hypo) tests = ['Bloods: U&Es, glucose, plasma osmolality, LFTs, TFTs, lipids and cortisol', 'Urine: osmolality, sodium and potassium'].concat(extra);
+  if (em && w && (w.h === 'Severe hyponatraemia' || w.h === 'Hypernatraemia')) w = null;
+  return {S, E, sNa, row, col, t, d, u, f, tests, w, em, hypo};
+}
+
+const SHORT = {
+  'Consistent with SIAD': 'Likely SIAD',
+  'Possible SIAD, osmolality borderline': 'Possible SIAD (borderline)',
+  'Low circulating volume': 'Low volume',
+  'Possible low effective volume': 'Possible low volume',
+  'Low effective arterial volume': 'Heart failure, cirrhosis or nephrotic',
+  'Sodium loss through the kidney': 'Renal sodium loss',
+  'Kidney failure, diuretics or pregnancy': 'Kidney failure, diuretics or pregnancy',
+  'Urine sodium unreliable on diuretics': 'Diuretic effect',
+  'Low effective volume despite diuretics': 'Low volume on diuretics',
+  'SIAD cannot be called with kidney failure': 'Kidney failure'
+};
+const GRID = [
+  {label:'High', range:'over 295', cells:['AVP deficiency or resistance','Partial AVP defect or osmotic diuresis','Dehydration']},
+  {label:'Normal', range:'275–295', cells:['Normal (recent drinking)','Normal','Normal (concentrating)']},
+  {label:'Low', range:'under 275', cells:['Water excess or low solute','SIAD or low volume','SIAD or low volume']}
+];
+
+/* ---------- render ---------- */
+function render(){
+  document.body.dataset.view = st.view;
+  document.documentElement.dataset.view = st.view;
+  for (const v of ['card','results','patterns','log']) $('v-' + v).hidden = st.view !== v;
+
+  // card
+  document.querySelectorAll('.sw').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.n === st.pick)));
+  const chosen = st.pick !== null || st.noMatch;
+  $('pick-none').hidden = chosen;
+  $('pick-some').hidden = !chosen;
+  $('pick-panel').classList.toggle('stick', chosen);
+  $('pick-band').textContent = st.pick ? BAND[SW[st.pick - 1].b] : 'No close match';
+  $('pick-num').textContent = st.pick ? 'Swatch ' + st.pick : '';
+  $('to-results').disabled = !(st.noMatch || (st.pick && st.conf));
+  $('conf').parentElement.hidden = !st.pick;
+  for (const [id, key] of [['conf','conf'],['vol','vol'],['diu','diu'],['sev','sev'],['ckd','ckd']])
+    $(id).querySelectorAll('.pill').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === st[key])));
+  $('log-count').textContent = loadLog().length;
+  $('store-warn-p').hidden = storageOK;
+  $('store-warn-l').hidden = storageOK;
+
+  // results
+  const S = calcOsm();
+  let anyBad = false;
+  const E = effOsm();
+  const need = lowNeeded();
+  $('una').disabled = !need;
+  $('vol').querySelectorAll('.pill').forEach((b) => { b.disabled = !need; });
+  $('diu').querySelectorAll('.pill').forEach((b) => { b.disabled = !need; });
+  $('ckd').querySelectorAll('.pill').forEach((b) => { b.disabled = !need; });
+  $('low-panel').classList.toggle('off', !need);
+  $('low-note').textContent = need ? '' : (E === null || bad('na') || bad('glu')) ? 'Enter Na and glucose first.' : num(st.na) >= 135 ? 'Not needed: sodium is not low.' : 'Not needed: effective osmolality is ' + E + ' mOsm/kg.';
+  $('eff-live').textContent = E === null ? 'enter Na and glucose' : (bad('na') || bad('glu')) ? 'check values' : E + ' mOsm/kg';
+  for (const k of ['na','urea','glu','una']) { const b = bad(k) && (k !== 'una' || need); $(k + '-err').hidden = !b; anyBad = anyBad || b; }
+  $('range-msg').hidden = !anyBad;
+  $('osm-live').textContent = S === null ? 'enter all three' : anyBad ? 'check values' : S + ' mOsm/kg';
+  $('to-patterns').disabled = S === null || anyBad;
+
+  // patterns
+  const p = pattern();
+  if (p) {
+    $('p-osm').textContent = p.S + ' mOsm/kg';
+    $('p-na').textContent = p.sNa + ' mmol/L';
+    $('p-eff').textContent = p.E + ' mOsm/kg';
+    $('p-emerg').hidden = !p.em;
+    $('p-emerg-h').textContent = p.em ? p.em.h : '';
+    $('p-emerg-t').textContent = p.em ? p.em.t : '';
+    $('p-safety').hidden = !p.hypo;
+    $('p-warn').hidden = !p.w;
+    $('p-warn-h').textContent = p.w ? p.w.h : '';
+    $('p-warn-t').textContent = p.w ? p.w.t : '';
+    $('grid').innerHTML = '<span></span>' + COLHEAD.map((h) => '<b>' + h + '</b>').join('') +
+      GRID.map((g, ri) => '<div class="rl"><b>' + g.label + '</b><small>' + g.range + '</small></div>' +
+        g.cells.map((c, ci) => { const on = ri === p.row && ci === p.col && !(p.row === 0 && p.sNa <= 146); return '<div class="cell' + (on ? ' on' : '') + '">' + (on && ri === 2 && ci > 0 && SHORT[p.t] ? SHORT[p.t] : c) + '</div>'; }).join('')).join('');
+    $('p-title').textContent = p.t;
+    $('p-detail').textContent = p.d;
+    $('p-urgent').hidden = !p.u;
+    $('p-urgent-text').textContent = p.u;
+    $('p-fluids').hidden = !p.f;
+    $('p-fluids-text').textContent = p.f;
+    $('p-tests').innerHTML = p.tests.map((x) => '<li>' + esc(x) + '</li>').join('');
+  }
+
+  // log
+  if (st.view === 'log') renderLog();
+}
+
+function renderLog(){
+  const log = loadLog();
+  $('log-empty').hidden = log.length > 0;
+  $('log-table').hidden = log.length === 0;
+  $('log-body').innerHTML = log.slice().reverse().map((r) =>
+    '<tr><td>' + esc(r.saved_at) + '</td><td>' + esc(r.sample_id) + '</td><td>' + esc(r.swatch ? r.swatch + ' (' + r.band + ')' : 'No close match') +
+    '</td><td>' + esc(r.confidence) + '</td><td>' + esc(r.eff_osm || r.calc_osm) + '</td><td>' + esc(r.urine_na) + '</td><td>' + esc(r.pattern) + '</td></tr>').join('');
+}
+
+/* ---------- events ---------- */
+$('bands').addEventListener('click', (e) => {
+  const b = e.target.closest('.sw'); if (!b) return;
+  st.pick = +b.dataset.n; st.noMatch = false; render();
+});
+$('no-match').addEventListener('click', () => { st.pick = null; st.noMatch = true; st.conf = null; render(); });
+$('clear-pick').addEventListener('click', () => { st.pick = null; st.noMatch = false; st.conf = null; render(); });
+$('to-results').addEventListener('click', () => { st.view = 'results'; render(); window.scrollTo(0, 0); });
+$('to-patterns').addEventListener('click', () => { st.view = 'patterns'; render(); window.scrollTo(0, 0); });
+$('go-log').addEventListener('click', () => { st.view = 'log'; $('log-msg').textContent = ''; render(); window.scrollTo(0, 0); });
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { st.view = b.dataset.go; render(); window.scrollTo(0, 0); }));
+for (const id of ['na','urea','glu','una']) $(id).addEventListener('wheel', (e) => { if (document.activeElement === e.target) e.target.blur(); }, {passive: true});
+for (const [id, key] of [['na','na'],['urea','urea'],['glu','glu'],['una','una'],['sid','sid']])
+  $(id).addEventListener('input', (e) => { st[key] = e.target.value; render(); });
+
+function stamp(){
+  const d = new Date(), z = (x) => String(x).padStart(2, '0');
+  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+}
+function nextSample(){
+  const keep = st.view;
+  st = blank();
+  for (const id of ['na','urea','glu','una','sid']) $(id).value = '';
+  render(); window.scrollTo(0, 0);
+}
+$('save').addEventListener('click', () => {
+  const p = pattern();
+  const mm = (q) => { try { return matchMedia(q).matches; } catch(e) { return false; } };
+  const rec = {
+    saved_at: stamp(), sample_id: st.sid.trim(), card_version: VERSION,
+    swatch: st.pick || '', swatch_sample: st.pick ? SW[st.pick - 1].id : '', band: st.pick ? COLHEAD[SW[st.pick - 1].b] : 'No close match',
+    confidence: st.conf || '', serum_na: st.na, urea: st.urea, glucose: st.glu, calc_osm: p ? p.S : '', eff_osm: p ? p.E : '',
+    severe_symptoms: st.sev || '', urine_na: lowNeeded() ? st.una : '', volume: lowNeeded() ? (st.vol || '') : '', diuretics: lowNeeded() ? (st.diu || '') : '', kidney_failure: lowNeeded() ? (st.ckd || '') : '', pattern: p ? p.t : '',
+    screen_gamut: mm('(color-gamut: rec2020)') ? 'rec2020' : mm('(color-gamut: p3)') ? 'p3' : 'srgb',
+    dark_mode_pref: mm('(prefers-color-scheme: dark)') ? 'yes' : 'no', user_agent: navigator.userAgent
+  };
+  const log = loadLog(); log.push(rec); saveLog(log);
+  nextSample();
+});
+$('discard').addEventListener('click', nextSample);
+
+const COLS = ['saved_at','sample_id','card_version','swatch','swatch_sample','band','confidence','serum_na','urea','glucose','calc_osm','eff_osm','severe_symptoms','urine_na','volume','diuretics','kidney_failure','pattern','screen_gamut','dark_mode_pref','user_agent'];
+function csv(){
+  const q = (v) => { const s = String(v ?? '').replace(/[–—]/g, '-'); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return [COLS.join(',')].concat(loadLog().map((r) => COLS.map((c) => q(r[c])).join(','))).join('\n');
+}
+$('copy').addEventListener('click', async () => {
+  if (!loadLog().length) { $('log-msg').textContent = 'Nothing to copy yet.'; return; }
+  try { await navigator.clipboard.writeText(csv()); $('log-msg').textContent = 'Copied. Paste into a spreadsheet.'; }
+  catch(e) { $('log-msg').textContent = 'Copying was blocked in this view.'; }
+});
+let downloads = null;
+$('dl').addEventListener('click', async () => {
+  if (!downloads) return;
+  if (!loadLog().length) { $('log-msg').textContent = 'Nothing to download yet.'; return; }
+  try { await downloads.save({filename: 'urine-colour-readings-' + stamp().slice(0, 10) + '.csv', data: '\uFEFF' + csv()}); $('log-msg').textContent = 'Saved.'; }
+  catch(e) {
+    const c = e && e.code;
+    if (c === 'declined') $('log-msg').textContent = 'Download cancelled.';
+    else if (c === 'rate_limited') $('log-msg').textContent = 'Please try again in a moment.';
+    else { $('log-msg').textContent = 'Downloads are not available here. Use Copy as CSV.'; $('dl').hidden = true; }
+  }
+});
+$('clear-log').addEventListener('click', () => { $('clear-confirm').hidden = false; $('clear-log').hidden = true; });
+$('clear-no').addEventListener('click', () => { $('clear-confirm').hidden = true; $('clear-log').hidden = false; });
+$('clear-yes').addEventListener('click', () => {
+  saveLog([]); $('clear-confirm').hidden = true; $('clear-log').hidden = false; $('log-msg').textContent = 'All readings deleted.'; render();
+});
+
+new MutationObserver(() => {
+  for (const c of document.querySelectorAll('.stack td:not([data-l])')) {
+    let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan;
+    c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || '';
+  }
+}).observe(document.body, {childList: true, subtree: true});
+
+render();
+if (window.claude && window.claude.use) {
+  // On claude.ai: use the platform's download capability.
+  window.claude.use('downloads').then((d) => { if (d) { downloads = d; $('dl').hidden = false; } }).catch(() => {});
+} else {
+  // Anywhere else (e.g. GitHub Pages): a normal browser download.
+  downloads = {save: ({filename, data}) => {
+    const url = URL.createObjectURL(new Blob([data], {type: 'text/csv;charset=utf-8'}));
+    const a = document.createElement('a'); a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return Promise.resolve({status: 'saved'});
+  }};
+  $('dl').hidden = false;
+}
+}
+</script>
+</body>
+</html>
